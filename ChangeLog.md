@@ -3,6 +3,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Synchronize product cost from the exact saved supplier-price row on native purchase-price creation or modification, respecting automatic-cost settings, shared product scope and percentage discounts.
+- Automatically allocate changed package costs to disassembly outputs and propagate their costs to dependent recipes. Retain weighted net invoice costs during supplier-invoice validation, including unchanged source prices and zero-cost outputs.
+- Roll back native price changes when allocation or propagation fails; refuse stale concurrent product snapshots and show a warning for dynamic, ancillary or foreign-currency price rows requiring manual review.
+
 ## [4.24.13] - 2026-11-16
 
 ### Fixed

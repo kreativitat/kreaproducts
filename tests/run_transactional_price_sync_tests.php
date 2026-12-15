@@ -118,6 +118,7 @@ class Product
 }
 class ProductUpdater
 {
+	public static function isCostCascadeActive() { return false; }
     public static function prepareProductCostUpdate($product) { $product->oldcopy = clone $product; }
     public static function getLastErrors() { return array(); }
     public static function batchUpdateCostPrices($ids, $sync)

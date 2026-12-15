@@ -8,6 +8,18 @@ preserving fields omitted by its collection API:
 - `POST /kreaproductsapi/production/products/{product_id}/purchase-prices` for a
   new identity.
 
+Native purchase-price creation/modification (including these API writes) also
+synchronizes `product.cost_price` when global automatic cost synchronization and
+the product's purchase-sync flag are enabled. The exact saved supplier row's HT
+unit price, after its percentage discount, becomes the source cost. Active
+automatic disassembly BOMs allocate it to their outputs, then dependent recipes
+recalculate. No stock movement or manufacturing order is created by a price edit.
+During supplier-invoice validation, the final weighted net invoice cost remains
+authoritative; intermediate supplier-price row updates do not override it.
+Dynamic expressions, charges/absolute discounts and foreign-currency price rows
+require manual review and produce a warning instead of a guessed product cost.
+Allocation/persistence failures fail the native write and its enclosing transaction.
+
 All writes require explicit integer `entity_id`, `confirm: true`; `dry_run`
 defaults to `true`. Only HT prices are supported. Product, supplier and price
 must belong directly to the selected company. Native product read/create rights,

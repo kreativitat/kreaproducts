@@ -105,6 +105,16 @@ class ProductUpdater
 	}
 
 	/**
+	 * Native product triggers must not start another allocation inside this graph update.
+	 *
+	 * @return bool Whether a manufacturing/manual cost graph is currently being saved
+	 */
+	public static function isCostCascadeActive(): bool
+	{
+		return self::$activeCascadeProductIds !== null;
+	}
+
+	/**
 	 * Record one deterministic cascade error.
 	 *
 	 * @param string $message Error message

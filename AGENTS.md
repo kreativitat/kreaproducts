@@ -39,6 +39,13 @@ target installation; current integration work targets Dolibarr 24.0.2.
   propagation of its saved outputs; never treat it as a manufacturing sum.
   Run `php tests/run_price_cascade_chain_tests.php` and
   `php tests/run_manual_cost_controller_tests.php` for this path.
+- Automatic supplier-price changes use `KreaProductsAutomaticPurchaseCostService`
+  from native buy-price triggers. Read the bound saved row, preserve weighted net
+  invoice costs while invoice price-row triggers are suspended, then allocate
+  disassembly outputs before recipe propagation. Run
+  `php tests/run_automatic_purchase_cost_tests.php` and
+  `php tests/run_automatic_disassembly_chain_tests.php`. Unsupported dynamic,
+  ancillary and foreign-currency price rows warn instead of inventing costs.
 - Run PHP lint on changed files and `php tests/run_food_setup_api_tests.php` for
   the food API. Existing nutrition checks are
   `php tests/run_nutrition_ajax_policy_tests.php`,

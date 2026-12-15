@@ -196,6 +196,7 @@ class Product
 }
 loadProductionClass('class/KreaProductsBomCostCalculator.class.php', 'KreaProductsBomCostCalculator');
 loadProductionClass('class/ProductUpdater.class.php', 'ProductUpdater');
+loadProductionClass('class/KreaProductsAutomaticPurchaseCostService.class.php', 'KreaProductsAutomaticPurchaseCostService');
 loadProductionClass('core/triggers/interface_99_modKreaProducts_KreaProductsTriggers.class.php', 'InterfaceKreaProductsTriggers');
 
 $mids = max(1, (int) ($argv[1] ?? 40));
@@ -414,6 +415,15 @@ class DismantleCostDb extends FakeDb
 {
     public function query($sql)
     {
+        if (strpos($sql, 'FROM llx_product WHERE rowid = ') !== false) {
+            preg_match('/rowid = ([0-9]+)/', $sql, $match);
+            $id = (int) $match[1];
+            return new CascadeRows(array((object) array('rowid' => $id,
+                'entity' => Product::$rows[$id]['entity'] ?? 1, 'cost_price' => Product::$rows[$id]['cost'])));
+        }
+        if (strpos($sql, 'SELECT * FROM llx_product_extrafields WHERE fk_object = ') === 0) {
+            return new CascadeRows(array((object) array('kreap_updatebuyprice' => 1)));
+        }
         if (strpos($sql, 'SELECT pe.kreap_dismantle') === 0) {
             return new CascadeRows(array((object) array('kreap_dismantle' => 1)));
         }

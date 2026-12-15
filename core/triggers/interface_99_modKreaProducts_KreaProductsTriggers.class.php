@@ -16,6 +16,7 @@ dol_include_once('/kreaproducts/class/KreaProductsNutritionalCalculator.class.ph
 dol_include_once('/kreaproducts/class/KreaProductsInventoryService.class.php');
 dol_include_once('/kreaproducts/class/KreaProductsStockMovementService.class.php');
 dol_include_once('/kreaproducts/class/KreaProductsSupplierPriceSyncService.class.php');
+dol_include_once('/kreaproducts/class/KreaProductsAutomaticPurchaseCostService.class.php');
 
 /**
  * Triggers for KreaProducts
@@ -44,6 +45,33 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 		}
 
 		switch ($action) {
+			case 'PRODUCT_BUYPRICE_CREATE':
+			case 'PRODUCT_BUYPRICE_MODIFY':
+				if (self::$costAndSellSyncSuspended > 0) {
+					return 1;
+				}
+				try {
+					self::$costAndSellSyncSuspended++;
+					try {
+						$purchaseCost = new KreaProductsAutomaticPurchaseCostService($this->db);
+						$productId = $purchaseCost->syncFromSupplierPrice($object, $user, $conf);
+					} finally {
+						self::$costAndSellSyncSuspended--;
+					}
+					if ($productId > 0) {
+						if ($this->syncCostPriceIfEnabled($productId, $user, $conf) < 0) {
+							return -1;
+						}
+						$this->syncSellPriceFromCostIfEnabled($productId, $user, $conf, true, true);
+					}
+					return 1;
+				} catch (Throwable $exception) {
+					$this->error = 'Automatic purchase cost synchronization failed: '.$exception->getMessage();
+					$this->errors = array($this->error);
+					dol_syslog(__METHOD__.' '.$this->error, LOG_ERR);
+					return -1;
+				}
+
 			case 'PRODUCT_PRICE_MODIFY':
 				if (self::$costAndSellSyncSuspended <= 0 && $this->hasCostPriceChanged($object)) {
 					if ($this->syncCostPriceIfEnabled((int) $object->id, $user, $conf) < 0) {
@@ -127,6 +155,7 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 				if (empty($conf->global->KREAPRODUCTS_AUTO_SYNC_SUPPLIER_PRICE_FROM_PURCHASE)) {
 					return 1;
 				}
+				self::$costAndSellSyncSuspended++;
 				try {
 					$supplierPriceSync = new KreaProductsSupplierPriceSyncService();
 					$supplierPriceSync->syncFromValidatedSupplierInvoice($object, $db, $user, $conf);
@@ -136,6 +165,8 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 					$this->error = 'Supplier invoice synchronization failed: ' . $exception->getMessage();
 					dol_syslog(__METHOD__ . ' invoice=' . (int) $object->id . ' ' . $this->error, LOG_ERR);
 					return -1;
+				} finally {
+					self::$costAndSellSyncSuspended--;
 				}
 
 			default:
@@ -147,23 +178,54 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 	{
 		static $inProgress = false;
 
-		if ($productId <= 0 || $inProgress || empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {
+		if ($productId <= 0 || $inProgress || ProductUpdater::isCostCascadeActive()
+			|| empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {
 			return 1;
 		}
 
 		$inProgress = true;
 		try {
+			$this->refreshAutomaticDismantleCosts($productId, $user, $conf);
 			$result = ProductHierarchy::updateProductAttributes($productId, $user);
 			if ($result < 0 || !empty(ProductUpdater::getLastErrors())) {
 				$this->error = 'Product cost cascade failed: '.implode('; ', ProductUpdater::getLastErrors());
 				dol_syslog(__METHOD__.' product='.(int) $productId.' '.$this->error, LOG_ERR);
 				return -1;
 			}
+		} catch (Throwable $exception) {
+			$this->error = 'Product cost cascade failed: '.$exception->getMessage();
+			$this->errors = array($this->error);
+			dol_syslog(__METHOD__.' product='.$productId.' '.$this->error, LOG_ERR);
+			return -1;
 		} finally {
 			$inProgress = false;
 		}
 
 		return 1;
+	}
+
+	/**
+	 * Allocate the authoritative package cost before updating recipes that use its outputs.
+	 *
+	 * @param int $productId Source product ID
+	 * @param User $user Trigger user
+	 * @param Conf $conf Active entity configuration
+	 * @return array<int,int> Output and recipe product IDs for deferred selling-price synchronization
+	 * @throws RuntimeException When allocation or its dependent cascade fails
+	 */
+	private function refreshAutomaticDismantleCosts(int $productId, User $user, Conf $conf): array
+	{
+		if (empty($conf->bom->enabled) || empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {
+			return array();
+		}
+		if (!class_exists('ProductDismantleController')) {
+			dol_include_once('/kreaproducts/class/productDismantle.class.php');
+		}
+		$dismantle = new ProductDismantleController($this->db);
+		if ($dismantle->refreshDismantleOutputCostPrices($productId, $user) < 0) {
+			throw new RuntimeException('Unable to allocate disassembly cost for product '.$productId);
+		}
+		return $dismantle->getRefreshedCostProductIds();
 	}
 
 	private function syncSellPriceFromCostIfEnabled(int $productId, User $user, Conf $conf, bool $failOnError = false, bool $skipRealtimeSync = false): void
@@ -327,6 +389,7 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 		self::$costAndSellSyncSuspended++;
 		try {
 			$changedProductIds = array();
+			$allocationSourceIds = array();
 
 			foreach ($productTotals as $productId => $totals) {
 				$productId = (int) $productId;
@@ -351,6 +414,7 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 				if (!$this->shouldSyncCostPriceForProduct($product, true)) {
 					continue;
 				}
+				$allocationSourceIds[$productId] = $productId;
 
 				$currentCost = $this->normalizeCostValue($product->cost_price ?? null);
 				if ($currentCost !== null && abs($currentCost - $newUnitCost) < 0.0001) {
@@ -370,6 +434,14 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 				}
 
 				$changedProductIds[$productId] = $productId;
+			}
+
+			// Supplier rows have already been saved, but the weighted net invoice cost
+			// is authoritative. Reallocate even when that source cost did not change.
+			foreach ($allocationSourceIds as $sourceProductId) {
+				foreach ($this->refreshAutomaticDismantleCosts($sourceProductId, $user, $conf) as $affectedProductId) {
+					$changedProductIds[$affectedProductId] = $affectedProductId;
+				}
 			}
 
 			if (!empty($changedProductIds) && !empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {

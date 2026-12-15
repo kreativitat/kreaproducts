@@ -19,11 +19,23 @@ require_once DOL_DOCUMENT_ROOT . '/mrp/class/mo.class.php';
 require_once DOL_DOCUMENT_ROOT . '/bom/class/bom.class.php';
 require_once DOL_DOCUMENT_ROOT . '/mrp/lib/mrp_mo.lib.php';
 require_once __DIR__ . '/ProductUpdater.class.php';
+require_once __DIR__ . '/KreaProductsAutomaticPurchaseCostService.class.php';
 
 
 class ProductDismantleController extends CommonObject
 {
     public $db;
+
+	/** @var array<int,int> Products valued by the latest explicit cost refresh. */
+	private $refreshedCostProductIds = array();
+
+	/**
+	 * @return array<int,int> Allocated outputs and updated dependent recipes
+	 */
+	public function getRefreshedCostProductIds(): array
+	{
+		return array_values($this->refreshedCostProductIds);
+	}
 
     /**
      * @var Mo $mo {@type Mo}
@@ -123,6 +135,7 @@ class ProductDismantleController extends CommonObject
 	 */
 	public function refreshDismantleOutputCostPrices($productId, $user, bool $forceCostSync = false)
 	{
+		$this->refreshedCostProductIds = array();
 		$productId = (int) $productId;
 		if ($productId <= 0) {
 			return 0;
@@ -157,10 +170,11 @@ class ProductDismantleController extends CommonObject
 			dol_syslog(__METHOD__.' unable to load dismantle parent product '.$productId, LOG_ERR);
 			return -1;
 		}
-		$baseCostPrice = is_numeric($parentProduct->cost_price) ? (float) $parentProduct->cost_price : 0.0;
-		if ($baseCostPrice <= 0) {
-			return 0;
+		if (!is_numeric($parentProduct->cost_price) || !is_finite((float) $parentProduct->cost_price)
+			|| (float) $parentProduct->cost_price < 0) {
+			return -1;
 		}
+		$baseCostPrice = (float) $parentProduct->cost_price;
 		if ($forceCostSync) {
 			foreach ($bomData['lines'] as $line) {
 				$output = new Product($this->db);
@@ -183,11 +197,17 @@ class ProductDismantleController extends CommonObject
 			}
 		}
 		if (!empty($outputProductIds)) {
-			ProductUpdater::batchUpdateCostPrices(array_values($outputProductIds), true, $forceCostSync);
+			$this->refreshedCostProductIds = $outputProductIds;
+			$cascadeResults = ProductUpdater::batchUpdateCostPrices(array_values($outputProductIds), true, $forceCostSync);
 			$cascadeErrors = ProductUpdater::getLastErrors();
 			if (!empty($cascadeErrors)) {
 				dol_syslog(__METHOD__.' output cascade failed: '.implode('; ', $cascadeErrors), LOG_ERR);
 				return -1;
+			}
+			foreach ($cascadeResults as $cascadeProductId => $cascadeResult) {
+				if (!empty($cascadeResult['updated'])) {
+					$this->refreshedCostProductIds[(int) $cascadeProductId] = (int) $cascadeProductId;
+				}
 			}
 		}
 
@@ -924,7 +944,7 @@ class ProductDismantleController extends CommonObject
 	private function persistCostPrice(Product $product, float $costPrice, $user, string $context): bool
     {
         $productId = (int) $product->id;
-        if ($productId <= 0 || $costPrice <= 0) {
+		if ($productId <= 0 || !is_finite($costPrice) || $costPrice < 0) {
             return false;
         }
 
@@ -1021,6 +1041,7 @@ class ProductDismantleController extends CommonObject
 		string $originType
 	): bool
 	{
+		global $conf;
 		if (empty($bomData['lines']) || !is_array($bomData['lines'])) {
 			return false;
         }
@@ -1056,16 +1077,18 @@ class ProductDismantleController extends CommonObject
 				continue;
 			}
 			$outputUnitCost = isset($exactOutputCosts[$productId]) ? (float) $exactOutputCosts[$productId] : $unitCost;
-			if ($outputUnitCost <= 0) {
+			if (!is_finite($outputUnitCost) || $outputUnitCost < 0) {
 				return false;
             }
 			if (!$this->isProductAvailable((int) $productId)) {
 				dol_syslog(__METHOD__." dismantle output is outside the active product entity scope: ".(int) $productId, LOG_ERR);
 				return false;
 			}
-			$product = new Product($this->db);
-			if ($product->fetch($productId) <= 0) {
-				dol_syslog(__METHOD__ . " failed to load product #" . (int) $productId . " for cost update", LOG_WARNING);
+			try {
+				$loader = new KreaProductsAutomaticPurchaseCostService($this->db);
+				$product = $loader->fetchCurrentProduct((int) $productId, $conf);
+			} catch (Throwable $exception) {
+				dol_syslog(__METHOD__.' unable to lock current disassembly output '.$productId.': '.$exception->getMessage(), LOG_ERR);
 				return false;
 			}
 			if (!$this->persistCostPrice($product, $outputUnitCost, $user, 'post-dismantle')) {

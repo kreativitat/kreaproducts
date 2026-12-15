@@ -978,3 +978,7 @@ KREAPRODUCTS_STOCK_PROCESSING_FAILED=O processamento de stock falhou para o prod
 
 KreapPrice2WithoutVat = Preço 2 S/IVA
 KreapPrice2WithVat = Preço 2 C/IVA
+KreapAutomaticPurchaseCostSkipped = O preço de compra %s foi guardado, mas o custo do produto não foi sincronizado automaticamente: %s. Reveja o custo do produto manualmente.
+KreapAutomaticPurchaseCostDynamic = o preço utiliza uma fórmula dinâmica
+KreapAutomaticPurchaseCostAncillary = o preço inclui encargos ou um desconto em valor
+KreapAutomaticPurchaseCostCurrency = o preço utiliza uma moeda estrangeira ou uma taxa de câmbio
