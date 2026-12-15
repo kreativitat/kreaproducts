@@ -3,6 +3,8 @@
 
 ## [Unreleased]
 
+## [4.24.14] - 2026-12-15
+
 ### Fixed
 
 - Synchronize product cost from the exact saved supplier-price row on native purchase-price creation or modification, respecting automatic-cost settings, shared product scope and percentage discounts.
