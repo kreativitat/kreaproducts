@@ -51,6 +51,8 @@ target installation; current integration work targets Dolibarr 24.0.2.
   Cost-only allocation multiplies the source unit cost by the positive BOM input
   quantity before dividing among outputs. Keep that normalization separate from
   existing stock conversion and audited exact-output valuation.
+  Native supplier-price events use the `productsupplierprice` sharing domain;
+  keep this separate from selling-price sharing and the REST owner-only writes.
 - Run PHP lint on changed files and `php tests/run_food_setup_api_tests.php` for
   the food API. Existing nutrition checks are
   `php tests/run_nutrition_ajax_policy_tests.php`,

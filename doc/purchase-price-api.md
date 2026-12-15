@@ -25,6 +25,10 @@ authoritative; intermediate supplier-price row updates do not override it.
 Dynamic expressions, charges/absolute discounts and foreign-currency price rows
 require manual review and produce a warning instead of a guessed product cost.
 Allocation/persistence failures fail the native write and its enclosing transaction.
+Native automatic synchronization follows `getEntity('productsupplierprice')`
+for the bound supplier-price row and `getEntity('product')` for its product.
+Supplier-price sharing is distinct from selling-price sharing; the API write
+ownership rules below remain stricter and unchanged.
 
 All writes require explicit integer `entity_id`, `confirm: true`; `dry_run`
 defaults to `true`. Only HT prices are supported. Product, supplier and price

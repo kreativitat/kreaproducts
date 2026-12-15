@@ -3,6 +3,13 @@
 
 ## [Unreleased]
 
+## [4.24.17] - 2026-12-15
+
+### Fixed
+
+- Accept native purchase-price events for a shared supplier-price row visible through Dolibarr's supplier-price sharing scope. Preserve the exact bound row and product identity, independent product visibility and REST write ownership rules.
+- Fail closed on empty, malformed or out-of-scope supplier-price sharing before synchronizing product cost.
+
 ## [4.24.16] - 2026-12-15
 
 ### Fixed

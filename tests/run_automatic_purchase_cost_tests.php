@@ -6,7 +6,7 @@
 // Execute the real service against isolated lifecycle doubles; no ERP bootstrap.
 const MAIN_DB_PREFIX = 'llx_';
 function price2num($value, $mode = '') { return round((float) $value, 8); }
-function getEntity($element) { return '1,7'; }
+function getEntity($element) { return $GLOBALS['entityScopes'][$element] ?? '1,7'; }
 function dol_syslog($message, $level = 0) {}
 function setEventMessages($message, $details, $type) { $GLOBALS['warnings'][] = array($message, $type); }
 function check($condition, $message)
@@ -88,7 +88,8 @@ class PurchaseCostDb
         $this->queries[] = $sql;
         if ($this->queryFails) { return false; }
         if (strpos($sql, 'llx_product_fournisseur_price') !== false) {
-            check(strpos($sql, 'WHERE rowid = 612 FOR UPDATE') !== false, 'only the exact bound supplier row is read');
+            check((bool) preg_match('/WHERE rowid = 612 AND fk_product = 7605 AND entity IN \([0-9,]+\) FOR UPDATE\z/', $sql),
+                'only the exact bound supplier row is read with product and native supplier-price company scope');
             return new ArrayObject($this->price ? array((object) $this->price) : array());
         }
         if (strpos($sql, 'llx_product WHERE rowid = 7605') !== false) {
@@ -150,6 +151,29 @@ check($db->writes[0]['old'] === 16.955 && $db->writes[0]['context']['skip_kreawo
 check($db->product['entity'] === 1, 'visible shared catalogue product retains its owner');
 
 $db = new PurchaseCostDb();
+$db->price['entity'] = 1;
+$db->product['entity'] = 7;
+$entityScopes = array('productsupplierprice' => '1,7', 'productprice' => '7');
+check(runSync($db) === 7605 && $db->product['cost_price'] === 13.92 && $db->price['entity'] === 1,
+    'visible shared supplier-price owner differs from active company without changing row ownership');
+check(strpos($db->queries[0], 'entity IN (1,7)') !== false,
+    'native supplier-price sharing is used independently of selling-price sharing');
+$db = new PurchaseCostDb();
+$db->price['entity'] = 1;
+$entityScopes = array('productsupplierprice' => '7', 'productprice' => '1,7');
+rejects($db, 'supplier price invisible despite selling-price and product visibility');
+check($db->writes === array() && $db->fetches === 0 && strpos($db->queries[0], 'entity IN (7)') !== false,
+    'locked row company is independently rechecked before native product loading');
+$entityScopes = array();
+foreach (array('', ' ', '1,,7', '1,invalid', '0', '-1', '1 OR 1=1', '1,99999999999999999999999999') as $invalidScope) {
+    $db = new PurchaseCostDb();
+    $entityScopes = array('productsupplierprice' => $invalidScope);
+    rejects($db, 'empty or invalid supplier-price sharing');
+    check($db->queries === array() && $db->writes === array(), 'invalid sharing cannot enter a database query or mutation');
+}
+$entityScopes = array();
+
+$db = new PurchaseCostDb();
 $caller = (object) array('id' => 7605, 'product_fourn_price_id' => 612, 'cost_price' => 99);
 check(runSync($db, null, $caller) === 7605 && $caller->cost_price === 13.92,
     'native purchase-price caller immediately displays the verified updated cost');
@@ -194,6 +218,7 @@ foreach (array('dynamic' => array('fk_supplier_price_expression' => 3), 'charges
         && $warnings[0][1] === 'warnings', $label.' is skipped with visible manual-review warning');
 }
 foreach (array('different product sharing SKU' => array('fk_product' => 3655), 'foreign price entity' => array('entity' => 9),
+    'nonpositive price owner' => array('entity' => 0),
     'invalid quantity' => array('quantity' => 0), 'negative price' => array('unitprice' => -1),
     'invalid price' => array('unitprice' => 'oops'), 'nonfinite price' => array('unitprice' => '1e999'),
     'excess discount' => array('remise_percent' => 101), 'negative discount' => array('remise_percent' => -1)) as $label => $values) {

@@ -40,12 +40,24 @@ class KreaProductsAutomaticPurchaseCostService
             throw new RuntimeException('Automatic purchase cost requires a product, company and user');
         }
 
+        // Native supplier prices use their own sharing domain. Selling-price
+        // sharing and REST write ownership are separate contracts.
+        $priceEntities = array();
+        foreach (explode(',', (string) getEntity('productsupplierprice')) as $entityValue) {
+            $entityValue = trim($entityValue);
+            if (!preg_match('/\A[1-9][0-9]*\z/', $entityValue)
+                || (string) ((int) $entityValue) !== $entityValue) {
+                throw new RuntimeException('Automatic purchase cost has an invalid or empty supplier-price company scope');
+            }
+            $priceEntities[(int) $entityValue] = (int) $entityValue;
+        }
         $sql = 'SELECT rowid, entity, fk_product, quantity, unitprice, charges, remise_percent, remise,';
         $sql .= ' fk_supplier_price_expression, multicurrency_code, multicurrency_tx';
-        $sql .= ' FROM '.MAIN_DB_PREFIX.'product_fournisseur_price WHERE rowid = '.$priceId.' FOR UPDATE';
+        $sql .= ' FROM '.MAIN_DB_PREFIX.'product_fournisseur_price WHERE rowid = '.$priceId;
+        $sql .= ' AND fk_product = '.$productId.' AND entity IN ('.implode(',', $priceEntities).') FOR UPDATE';
         $row = $this->lockedRow($sql, 'supplier price '.$priceId);
         if ((int) $row->rowid !== $priceId || (int) $row->fk_product !== $productId
-            || (int) $row->entity !== (int) $conf->entity) {
+            || (int) $row->entity <= 0 || !isset($priceEntities[(int) $row->entity])) {
             throw new RuntimeException('Automatic purchase cost supplier-price identity or company mismatch');
         }
 
