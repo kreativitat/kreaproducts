@@ -150,6 +150,14 @@ check($db->writes[0]['old'] === 16.955 && $db->writes[0]['context']['skip_kreawo
 check($db->product['entity'] === 1, 'visible shared catalogue product retains its owner');
 
 $db = new PurchaseCostDb();
+$caller = (object) array('id' => 7605, 'product_fourn_price_id' => 612, 'cost_price' => 99);
+check(runSync($db, null, $caller) === 7605 && $caller->cost_price === 13.92,
+    'native purchase-price caller immediately displays the verified updated cost');
+$caller->cost_price = 99;
+check(runSync($db, null, $caller) === 7605 && $caller->cost_price === 13.92,
+    'unchanged saved cost also refreshes the native caller display');
+
+$db = new PurchaseCostDb();
 $db->product['cost_price'] = 13.92;
 check(runSync($db) === 7605 && $db->writes === array(), 'unchanged source cost still returns product to heal stale disassembly outputs');
 $db = new PurchaseCostDb();

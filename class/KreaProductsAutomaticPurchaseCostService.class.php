@@ -80,6 +80,7 @@ class KreaProductsAutomaticPurchaseCostService
         $cost = $this->number(price2num($unitPrice * (1 - $discount / 100), 'MU'), 'net unit cost');
         $currentCost = $product->cost_price;
         if (is_numeric($currentCost) && abs((float) $currentCost - $cost) < 0.00000001) {
+            $object->cost_price = $cost;
             return $productId;
         }
 
@@ -98,6 +99,8 @@ class KreaProductsAutomaticPurchaseCostService
             || abs((float) $saved->cost_price - $cost) >= 0.00000001) {
             throw new RuntimeException('Automatic purchase cost readback failed for product '.$productId);
         }
+        // The native purchase-price page renders this caller object after saving.
+        $object->cost_price = $cost;
         return $productId;
     }
 

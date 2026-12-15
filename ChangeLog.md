@@ -3,6 +3,12 @@
 
 ## [Unreleased]
 
+## [4.24.15] - 2026-12-15
+
+### Fixed
+
+- Refresh the native supplier-price caller with its verified synchronized cost so the save response immediately displays the new case cost.
+
 ## [4.24.14] - 2026-12-15
 
 ### Fixed
