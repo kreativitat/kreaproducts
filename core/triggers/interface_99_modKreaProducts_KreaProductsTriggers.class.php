@@ -178,14 +178,15 @@ class InterfaceKreaProductsTriggers extends DolibarrTriggers
 	{
 		static $inProgress = false;
 
-		if ($productId <= 0 || $inProgress || ProductUpdater::isCostCascadeActive()
-			|| empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {
+		if ($productId <= 0 || $inProgress || empty($conf->global->KREAPRODUCTS_AUTO_SYNCH_BUY_PRICE)) {
 			return 1;
 		}
 
 		$inProgress = true;
 		try {
-			$this->refreshAutomaticDismantleCosts($productId, $user, $conf);
+			if (!ProductUpdater::isCostCascadeActive()) {
+				$this->refreshAutomaticDismantleCosts($productId, $user, $conf);
+			}
 			$result = ProductHierarchy::updateProductAttributes($productId, $user);
 			if ($result < 0 || !empty(ProductUpdater::getLastErrors())) {
 				$this->error = 'Product cost cascade failed: '.implode('; ', ProductUpdater::getLastErrors());
