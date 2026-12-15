@@ -3,6 +3,13 @@
 
 ## [Unreleased]
 
+## [4.24.16] - 2026-12-15
+
+### Fixed
+
+- Normalize cost-only disassembly allocation by the BOM's consumed input quantity. Purchase costs expressed per kilogram or litre now scale correctly before allocation to output units, while one-package BOMs and existing stock valuation paths retain their behavior.
+- Reject invalid disassembly input quantities before saving any output cost.
+
 ## [4.24.15] - 2026-12-15
 
 ### Fixed

@@ -15,9 +15,22 @@ class AutomaticDisassemblyDb extends FakeDb
     public $supplierPrice;
     public $allocationFailure = false;
     public $staleOutputSnapshot = false;
+    public $bomHeaderQuantity = 1;
+    public $bomOutputQuantity = 28;
+    public $exactOutputUnitCost = null;
+
+    public function DDLInfoTable($table) { return array(array('source_stock_value')); }
+    public function escape($value) { return addslashes($value); }
 
     public function query($sql)
     {
+        if (strpos($sql, 'SELECT stock_plan.fk_product_output, movement.price') === 0) {
+            check(strpos($sql, 'stock_plan.entity=8') !== false && strpos($sql, 'stock_plan.fk_bom=16') !== false
+                && strpos($sql, 'stock_plan.fk_facture_fourn=50') !== false,
+                'stock exact-output valuation remains bound to company, BOM and invoice');
+            return new CascadeRows($this->exactOutputUnitCost === null ? array()
+                : array((object) array('fk_product_output' => 101, 'price' => $this->exactOutputUnitCost)));
+        }
         if (strpos($sql, 'product_fournisseur_price WHERE rowid = 600') !== false) {
             check(strpos($sql, 'FOR UPDATE') !== false, 'purchase event uses the exact current locked supplier row');
             return new CascadeRows(array((object) $this->supplierPrice));
@@ -54,10 +67,10 @@ class AutomaticDisassemblyDb extends FakeDb
             return $this->allocationFailure ? false : new CascadeRows(array((object) array('rowid' => 16)));
         }
         if (strpos($sql, 'SELECT rowid, fk_product, qty, bomtype, status') === 0) {
-            return new CascadeRows(array((object) array('fk_product' => 100, 'qty' => 1, 'bomtype' => 1, 'status' => 1)));
+            return new CascadeRows(array((object) array('fk_product' => 100, 'qty' => $this->bomHeaderQuantity, 'bomtype' => 1, 'status' => 1)));
         }
         if (strpos($sql, 'SELECT COALESCE(bl.fk_product, cb.fk_product)') === 0) {
-            return new CascadeRows(array((object) array('fk_product' => 101, 'qty' => 28)));
+            return new CascadeRows(array((object) array('fk_product' => 101, 'qty' => $this->bomOutputQuantity)));
         }
         return parent::query($sql);
     }
@@ -182,3 +195,41 @@ ProductUpdater::prepareProductCostUpdate($source);
 $source->cost_price = 28;
 check($source->update(100, $user) === 1 && Product::$rows[101]['cost'] == 1 && Product::$rows[102]['cost'] == 3,
     'native product cost changes also recalculate disassembly outputs automatically');
+
+// Native BOM header quantity denotes source units consumed, not package count.
+foreach (array(
+    array(2.04, 6, 28.64, 9.7376),
+    array(7.5, 7.5, 25.896, 25.896),
+    array(0.72, 6, 10.0, 1.2),
+    array(1.0, 28, 13.92, 0.4971428571428571),
+) as $quantityCase) {
+    $buildAutomaticDisassembly();
+    list($db->bomHeaderQuantity, $db->bomOutputQuantity, $sourceCost, $expectedUnitCost) = $quantityCase;
+    check($db->saveSupplierPrice($sourceCost) === 1, 'native purchase cost supports BOM source quantity '.$db->bomHeaderQuantity);
+    check(abs(Product::$rows[101]['cost'] - $expectedUnitCost) < 0.00000001,
+        'output unit cost values '.$db->bomHeaderQuantity.' source units for '.$db->bomOutputQuantity.' output units');
+    check(abs(Product::$rows[102]['cost'] - (2 * $expectedUnitCost + 1)) < 0.00000001,
+        'header-normalized output cost propagates to consuming recipes');
+}
+foreach (array(0, -1, INF, NAN) as $invalidHeaderQuantity) {
+    $buildAutomaticDisassembly();
+    $db->bomHeaderQuantity = $invalidHeaderQuantity;
+    $beforeProducts = Product::$rows;
+    $beforePrice = $db->supplierPrice;
+    check($db->saveSupplierPrice(28) === -1 && Product::$rows === $beforeProducts && $db->supplierPrice === $beforePrice,
+        'invalid BOM source quantity rejects and rolls back source, output and recipe costs');
+}
+// The shared stock-execution helper keeps its explicit default package factor.
+$buildAutomaticDisassembly();
+$stockCostHelper = new ReflectionMethod('ProductDismantleController', 'updateProducedCostPrices');
+$stockCostHelper->setAccessible(true);
+$stockController = new ProductDismantleController($db);
+$stockBom = array('qty' => 2.04, 'lines' => array((object) array('fk_product' => 101, 'qty' => 6)));
+check($stockCostHelper->invoke($stockController, $stockBom, 28.64, $user, 16, 0, '') === true
+    && abs(Product::$rows[101]['cost'] - 28.64 / 6) < 0.00000001,
+    'existing stock-execution helper default keeps its per-package valuation');
+$db->exactOutputUnitCost = 8.12345678;
+$conf->dolizsynch = (object) array('enabled' => 1);
+check($stockCostHelper->invoke($stockController, $stockBom, 28.64, $user, 16, 50, 'invoice_supplier') === true
+    && abs(Product::$rows[101]['cost'] - 8.12345678) < 0.00000001,
+    'audited exact stock cost retains authority over the shared helper package formula');

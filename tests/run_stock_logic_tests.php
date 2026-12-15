@@ -792,9 +792,9 @@ assertSameValue(true, strpos((string) $dismantleSource, '$movementPrice = (float
 assertSameValue(true, strpos((string) $dismantleSource, '$hasExecutionLines === null') !== false, 'Dismantling must fail closed when execution idempotency cannot be verified.');
 assertSameValue(true, strpos((string) $dismantleSource, 'failed to validate existing MO #') !== false && strpos((string) $dismantleSource, 'return -1;') !== false, 'Dismantling must abort when its MO cannot be validated.');
 assertSameValue(true, strpos((string) $dismantleSource, 'refreshDismantleOutputCostPrices') !== false, 'Manual cost changes must use the shared dismantling valuation service.');
-assertSameValue(true, strpos((string) $dismantleSource, '$unitCost = $baseCostPrice / $totalProducedQty;') !== false, 'Manual dismantling valuation must assign one common unit cost across every output.');
+assertSameValue(true, strpos((string) $dismantleSource, '$unitCost = $baseCostPrice * $sourceQuantity / $totalProducedQty;') !== false, 'Cost-only dismantling valuation must value the declared consumed source units across every output.');
 assertSameValue(true, strpos((string) $dismantleSource, "'qty'         => (float) \$line->qty") !== false, 'Dismantling movements must use the BOM output quantities for one consumed package.');
-assertSameValue(false, strpos((string) $dismantleSource, '((float) $line->qty) / $headerQty') !== false, 'Dismantling must not normalize package outputs back to a total quantity of one.');
+assertSameValue(false, strpos((string) $dismantleSource, '((float) $line->qty) / $headerQty') !== false, 'Existing stock execution must retain package output quantities without header normalization.');
 assertSameValue(true, strpos((string) $dismantleSource, 'isProductAvailable((int) $productId)') !== false, 'Dismantling cost updates must validate every output in the active product entity scope.');
 assertSameValue(false, strpos((string) $dismantleSource, 'forcing SQL') !== false, 'Dismantling cost updates must not fall back to direct SQL persistence.');
 $stockServiceSource = file_get_contents(__DIR__.'/../class/KreaProductsStockMovementService.class.php');

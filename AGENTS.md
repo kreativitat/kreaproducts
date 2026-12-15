@@ -48,6 +48,9 @@ target installation; current integration work targets Dolibarr 24.0.2.
   ancillary and foreign-currency price rows warn instead of inventing costs.
   The separate KreaTools legacy invoice-cost cron must defer to KreaProducts;
   KreaTools 1.10.2 adds this ownership guard. Keep both components compatible.
+  Cost-only allocation multiplies the source unit cost by the positive BOM input
+  quantity before dividing among outputs. Keep that normalization separate from
+  existing stock conversion and audited exact-output valuation.
 - Run PHP lint on changed files and `php tests/run_food_setup_api_tests.php` for
   the food API. Existing nutrition checks are
   `php tests/run_nutrition_ajax_policy_tests.php`,

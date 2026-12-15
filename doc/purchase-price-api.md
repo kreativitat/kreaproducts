@@ -14,6 +14,12 @@ the product's purchase-sync flag are enabled. The exact saved supplier row's HT
 unit price, after its percentage discount, becomes the source cost. Active
 automatic disassembly BOMs allocate it to their outputs, then dependent recipes
 recalculate. No stock movement or manufacturing order is created by a price edit.
+Cost-only allocation uses the saved source unit cost multiplied by the BOM's
+positive input quantity, divided by its total positive output quantity. For
+example, 2.04 kg at 28.64/kg producing six units gives 9.7376 per output unit.
+This input normalization applies to automatic price refresh and explicit cost
+propagation; the existing stock-conversion and audited exact-output paths are
+separate.
 During supplier-invoice validation, the final weighted net invoice cost remains
 authoritative; intermediate supplier-price row updates do not override it.
 Dynamic expressions, charges/absolute discounts and foreign-currency price rows

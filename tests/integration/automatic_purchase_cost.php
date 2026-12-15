@@ -104,6 +104,21 @@ try {
         nativeCheck(abs(nativeCost($ids['CAN']) - $newPrice / 28) < 0.00000001, 'native MODIFY automatically updates can cost');
         nativeCheck(abs(nativeCost($ids['RECIPE']) - 2 * $newPrice / 28) < 0.00000001, 'native MODIFY automatically updates recipe cost');
     }
+    // Supplier costs are per native source unit. A disassembly BOM can consume
+    // several (or a fraction of a) source unit to produce its stated outputs.
+    foreach (array(array(2.04, 6, 28.64), array(7.5, 7.5, 25.896), array(0.72, 6, 16.08)) as $shape) {
+        nativeCheck($bom->fetch($bom->id) > 0, 'native fractional-input BOM fetched');
+        nativeCheck($bom->setDraft($user, 1) > 0, 'synthetic BOM returned to draft for editing');
+        $bom->qty = $shape[0];
+        nativeCheck($bom->update($user, 1) > 0, 'native input quantity saved');
+        nativeCheck($bom->updateLine($bom->lines[0]->id, $shape[1]) > 0, 'native output quantity saved');
+        nativeCheck($bom->validate($user, 1) > 0, 'synthetic fractional-input BOM validated');
+        nativeCheck($price->update_buyprice(1, $shape[2], $user, 'HT', $supplier, 0, 'SYNTHETIC-CASE', 23) > 0,
+            'native price event allocates a fractional-input BOM: '.$price->error);
+        $expected = $shape[2] * $shape[0] / $shape[1];
+        nativeCheck(abs(nativeCost($ids['CAN']) - $expected) < 0.00000001, 'native output cost includes consumed input units');
+        nativeCheck(abs(nativeCost($ids['RECIPE']) - 2 * $expected) < 0.00000001, 'native recipe receives the normalized output cost');
+    }
     // The trigger must reject an invalid net price and make the native mutator
     // roll back its complete enclosing transaction, including all test objects.
     nativeCheck($price->update_buyprice(1, 28, $user, 'HT', $supplier, 0, 'SYNTHETIC-CASE', 23, 0, 150) < 0,

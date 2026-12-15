@@ -165,6 +165,12 @@ class ProductDismantleController extends CommonObject
 			return -1;
 		}
 
+		$sourceQuantity = (float) $bomData['qty'];
+		if (!is_finite($sourceQuantity) || $sourceQuantity <= 0) {
+			dol_syslog(__METHOD__.' invalid source quantity for dismantle BOM '.((int) $bomId), LOG_ERR);
+			return -1;
+		}
+
 		$parentProduct = new Product($this->db);
 		if ($parentProduct->fetch($productId) <= 0) {
 			dol_syslog(__METHOD__.' unable to load dismantle parent product '.$productId, LOG_ERR);
@@ -185,7 +191,7 @@ class ProductDismantleController extends CommonObject
 				}
 			}
 		}
-		if (!$this->updateProducedCostPrices($bomData, $baseCostPrice, $user, (int) $bomId, 0, '')) {
+		if (!$this->updateProducedCostPrices($bomData, $baseCostPrice, $user, (int) $bomId, 0, '', $sourceQuantity)) {
 			return -1;
 		}
 
@@ -1032,17 +1038,31 @@ class ProductDismantleController extends CommonObject
 		return true;
 	}
 
+	/**
+	 * Allocate a source value, retaining audited stock-output valuation when present.
+	 *
+	 * @param array<string,mixed> $bomData Resolved BOM header and output lines
+	 * @param float $baseCostPrice Cost per source unit, or existing stock package value
+	 * @param User $user Native lifecycle actor
+	 * @param int $bomId Disassembly BOM ID
+	 * @param int $originId Optional supplier invoice ID for audited stock costs
+	 * @param string $originType Optional stock origin type
+	 * @param float $sourceQuantity Source units valued by cost-only refresh; stock defaults to one package
+	 * @return bool Whether every output cost was saved successfully
+	 */
 	private function updateProducedCostPrices(
 		array $bomData,
 		float $baseCostPrice,
 		$user,
 		int $bomId,
 		int $originId,
-		string $originType
+		string $originType,
+		float $sourceQuantity = 1.0
 	): bool
 	{
 		global $conf;
-		if (empty($bomData['lines']) || !is_array($bomData['lines'])) {
+		if (empty($bomData['lines']) || !is_array($bomData['lines'])
+			|| !is_finite($sourceQuantity) || $sourceQuantity <= 0) {
 			return false;
         }
 
@@ -1053,6 +1073,9 @@ class ProductDismantleController extends CommonObject
                 continue;
             }
 			$outputQty = (float) $line->qty;
+			if (!is_finite($outputQty)) {
+				return false;
+			}
 			if ($outputQty <= 0) {
 				continue;
             }
@@ -1063,11 +1086,14 @@ class ProductDismantleController extends CommonObject
         }
 
 		$totalProducedQty = array_sum($qtyPerProduct);
-		if ($totalProducedQty <= 0) {
+		if (!is_finite($totalProducedQty) || $totalProducedQty <= 0) {
 			return false;
 		}
 
-		$unitCost = $baseCostPrice / $totalProducedQty;
+		// Cost-only refresh values the source quantity declared by the BOM.
+		// Stock execution still passes its existing per-package value (default 1),
+		// and audited exact output costs below retain their own authority.
+		$unitCost = $baseCostPrice * $sourceQuantity / $totalProducedQty;
 		$exactOutputCosts = $this->loadExactOutputCosts($bomId, $originId, $originType);
 		if ($exactOutputCosts === false) {
 			return false;
