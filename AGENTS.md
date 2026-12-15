@@ -46,6 +46,8 @@ target installation; current integration work targets Dolibarr 24.0.2.
   `php tests/run_automatic_purchase_cost_tests.php` and
   `php tests/run_automatic_disassembly_chain_tests.php`. Unsupported dynamic,
   ancillary and foreign-currency price rows warn instead of inventing costs.
+  The separate KreaTools legacy invoice-cost cron must defer to KreaProducts;
+  KreaTools 1.10.2 adds this ownership guard. Keep both components compatible.
 - Run PHP lint on changed files and `php tests/run_food_setup_api_tests.php` for
   the food API. Existing nutrition checks are
   `php tests/run_nutrition_ajax_policy_tests.php`,
