@@ -44,8 +44,8 @@ class KreaProductsInventoryReadService
 		$this->productScope = $this->scope('product');
 		$this->canReadUsers = !empty($user->admin) || $user->hasRight('user', 'user', 'lire');
 		$this->currency = preg_match('/^[A-Z]{3}$/D', $conf->currency ?? '') ? $conf->currency : null;
-		$this->canReadCosts = $this->currency && (!$advanced || ($user->hasRight('product', 'product_advance', 'read_supplier_prices')
-			&& (getDolGlobalInt('MAIN_FEATURES_LEVEL') < 2 || $user->hasRight('stock', 'value_advance', 'read'))));
+		// Match the native stock and KreaProducts statistics views. Product read is already required above.
+		$this->canReadCosts = $this->currency && (!$advanced || $user->hasRight('product', 'product_advance', 'read_supplier_prices'));
 		try {
 			$this->timezone = new DateTimeZone(getDolGlobalString('KREAPRODUCTS_BUSINESS_TIMEZONE', date_default_timezone_get()));
 		} catch (Exception $exception) {

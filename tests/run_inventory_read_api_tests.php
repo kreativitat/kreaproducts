@@ -17,6 +17,7 @@ namespace {
 	function getEntity($module) { return array('product' => '1,8', 'stock' => '8,9', 'user' => '0,8')[$module]; }
 	function isModEnabled($module) { return true; }
 	function getDolGlobalString($name, $default = '') {
+		if ($name === 'MAIN_USE_ADVANCED_PERMS') { return $GLOBALS['advanced'] ?? '1'; }
 		return $name === 'KREAPRODUCTS_BUSINESS_TIMEZONE' ? 'Europe/Lisbon' : '1';
 	}
 	function getDolGlobalInt($name) { return $name === 'MAIN_FEATURES_LEVEL' ? 2 : 0; }
@@ -135,10 +136,15 @@ SQL
 	check(!$detail['has_more'] && $detail['lines'][0]['cost_source'] === 'expected_pmp', 'Filter before paging');
 	$unknown = $api->inventory(3, null, 0, 50, 0);
 	check($unknown['total_variance_value'] === null && $unknown['created_by'] === null && $unknown['lines'][1]['diff_qty'] === null, 'Missing price, user and theoretical stock');
-	foreach (array('product.product_advance.read_supplier_prices','stock.value_advance.read') as $right) {
-		$hidden = service($right)->inventory(1, null, 0, 1, 0);
-		check($hidden['total_variance_value'] === null && $hidden['lines'][0]['unit_cost'] === null && $hidden['lines'][0]['diff_value'] === null, 'Cost rights');
-	}
+	$hidden = service('product.product_advance.read_supplier_prices')->inventory(1, null, 0, 1, 0);
+	check($hidden['total_variance_value'] === null && $hidden['lines'][0]['unit_cost'] === null
+		&& $hidden['lines'][0]['diff_value'] === null && $hidden['lines'][0]['cost_source'] === null, 'Advanced supplier-price rights');
+	$visible = service('stock.value_advance.read')->inventory(1, null, 0, 1, 0);
+	check($visible['total_variance_value'] === '-5.75', 'Use the implemented native product price right');
+	$advanced = '0';
+	check(service('product.product_advance.read_supplier_prices')->inventory(1, null, 0, 1, 0)['total_variance_value'] === '-5.75', 'Basic product read');
+	refused(403, function () { service('product.lire'); });
+	$advanced = '1';
 	check(service('user.user.lire')->inventory(1, null, 0, 1, 0)['created_by'] === null, 'User rights');
 	foreach (array(2, 4) as $id) {
 		refused(404, function () use ($api, $id) { $api->inventory($id, null, 0, 1, 0); });

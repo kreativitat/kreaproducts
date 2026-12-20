@@ -28,7 +28,8 @@ both come from the native warehouse ref. Batch lines remain separate.
 Access requires an internal user with stock and product read, mobile stock
 read and expected-stock analysis rights. Advanced permissions also require
 inventory read. User login requires native user visibility. Cost access follows
-product supplier-price rights and the advanced stock value right where enabled.
+the native product statistics view and requires the supplier-price read right
+under advanced permissions, or product read under basic permissions.
 Every header belongs to the selected company. Lines inherit their parent
 and additionally respect populated legacy company columns. Stock and product
 sharing apply only to the respective linked records. Deleted products have no
