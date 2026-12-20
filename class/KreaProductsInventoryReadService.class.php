@@ -5,101 +5,29 @@
 
 use Luracast\Restler\RestException;
 
+require_once __DIR__.'/KreaProductsStockReadService.class.php';
+
 /**
  * Read stored inventory counts. The mobile getter can normalize references on
  * open documents, so it must never be invoked by the reporting endpoints.
  */
-class KreaProductsInventoryReadService
+class KreaProductsInventoryReadService extends KreaProductsStockReadService
 {
 	private const STATES = array(0 => 'draft', 1 => 'validated', 2 => 'recorded', 9 => 'canceled');
 	private const LABELS = array(0 => 'Draft', 1 => 'Validated', 2 => 'Closed', 9 => 'Canceled');
 
-	private $db;
-	private $entity;
 	private $langs;
-	private $timezone;
-	private $currency;
-	private $canReadCosts;
-	private $canReadUsers;
-	private $stockScope;
-	private $productScope;
 	private $lineEntity = null;
 
 	public function __construct($db, $user, $conf, $langs)
 	{
-		$advanced = getDolGlobalString('MAIN_USE_ADVANCED_PERMS');
-		if (empty($user->id) || !empty($user->socid) || (int) $conf->entity < 1
-			|| !isModEnabled('kreaproducts') || !isModEnabled('stock')
-			|| !$user->hasRight('stock', 'lire') || !$user->hasRight('product', 'lire')
-			|| !$user->hasRight('kreaproducts', 'stockmobile', 'read')
-			|| !$user->hasRight('kreaproducts', 'inventory', 'expected')
-			|| ($advanced && !$user->hasRight('stock', 'inventory_advance', 'read'))) {
+		parent::__construct($db, $user, $conf);
+		if (!$user->hasRight('kreaproducts', 'inventory', 'expected')
+			|| (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && !$user->hasRight('stock', 'inventory_advance', 'read'))) {
 			throw new RestException(403, 'Inventory analysis is not allowed');
 		}
-		$this->db = $db;
-		$this->entity = (int) $conf->entity;
 		$this->langs = $langs;
 		$this->langs->loadLangs(array('main', 'stocks'));
-		$this->stockScope = $this->scope('stock');
-		$this->productScope = $this->scope('product');
-		$this->canReadUsers = !empty($user->admin) || $user->hasRight('user', 'user', 'lire');
-		$this->currency = preg_match('/^[A-Z]{3}$/D', $conf->currency ?? '') ? $conf->currency : null;
-		// Match the native stock and KreaProducts statistics views. Product read is already required above.
-		$this->canReadCosts = $this->currency && (!$advanced || $user->hasRight('product', 'product_advance', 'read_supplier_prices'));
-		try {
-			$this->timezone = new DateTimeZone(getDolGlobalString('KREAPRODUCTS_BUSINESS_TIMEZONE', date_default_timezone_get()));
-		} catch (Exception $exception) {
-			throw new RestException(500, 'Invalid inventory timezone');
-		}
-	}
-
-	private function scope($name)
-	{
-		$scope = (string) getEntity($name);
-		if (!preg_match('/^[0-9]+(?:, *[0-9]+)*$/D', $scope)) {
-			throw new RestException(403, 'Invalid inventory scope');
-		}
-		return $scope;
-	}
-
-	private function number($value, $min = 1, $max = 2147483647)
-	{
-		if ((!is_string($value) && !is_int($value)) || !preg_match('/^(0|[1-9][0-9]{0,9})$/D', (string) $value)
-			|| (int) $value < $min || (int) $value > $max) {
-			throw new RestException(400, 'Invalid inventory identifier or page bounds');
-		}
-		return (int) $value;
-	}
-
-	private function day($value)
-	{
-		if (!is_string($value) || !preg_match('/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/D', $value)
-			|| !checkdate((int) substr($value, 5, 2), (int) substr($value, 8), (int) substr($value, 0, 4))) {
-			throw new RestException(400, 'Expected a valid YYYY-MM-DD date');
-		}
-		return new DateTimeImmutable($value, $this->timezone);
-	}
-
-	private function timestamp($value)
-	{
-		if (!$value || substr($value, 0, 10) === '0000-00-00') {
-			return null;
-		}
-		return (new DateTimeImmutable('@'.$this->db->jdate($value)))->setTimezone($this->timezone)->format('c');
-	}
-
-	private function rows($sql)
-	{
-		$result = $this->db->query($sql);
-		if (!$result) {
-			throw new RestException(500, 'Unable to read inventory evidence');
-		}
-		$rows = array();
-		while ($row = $this->db->fetch_object($result)) {
-			$rows[] = $row;
-		}
-		$this->db->free($result);
-		return $rows;
 	}
 
 	private function headerScope()
@@ -196,11 +124,6 @@ class KreaProductsInventoryReadService
 			'lines' => $lines, 'lines_page' => $page, 'lines_limit' => $limit, 'only_variances' => (bool) $onlyVariances,
 			'lines_filtered_total' => $total, 'has_more' => ($page + 1) * $limit < $total,
 		);
-	}
-
-	private function decimal($value)
-	{
-		return $value === null ? null : (string) $value;
 	}
 
 	/** Aggregate only the current page of inventory IDs, independently of line pagination. */

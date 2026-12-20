@@ -24,6 +24,10 @@ target installation; current integration work targets Dolibarr 24.0.2.
   missing declarations, saved decimal text and omitted values/relationships.
   Manual writes require `KreaProductsNutritionEditPolicy::canEdit()`, explicit
   owner entity, confirmation, reviewed revision, parent/row locks and readback.
+- [Stock movement reads](doc/stock-movements-read-api.md) inherit their company
+  from the warehouse. Require exact ownership even with stock sharing. Keep
+  inventory-only permissions in the inventory subclass. Run
+  `php tests/run_stock_movement_read_api_tests.php` and the inventory suite.
 - [Inventory reads](doc/inventory-read-api.md) use a dedicated query service.
   Scope lines by their parent, keep counted zero distinct from a missing count,
   and avoid the mobile getter because it may normalize references on read.

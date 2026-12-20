@@ -58,6 +58,36 @@ class KreaProductsApi extends DolibarrApi
 	}
 
 	/**
+	 * List native stock movements owned by the selected company.
+	 *
+	 * @param string $warehouse_id Owned warehouse ID
+	 * @param string $product_id Product ID
+	 * @param string $date_from First local day (YYYY-MM-DD)
+	 * @param string $date_to Last local day (YYYY-MM-DD)
+	 * @param string $movement_type Native type (0 to 3)
+	 * @param string $origin_type Native origin or manual for an unset origin
+	 * @param string $inventory_code Exact inventory code
+	 * @param string $label_contains Case-insensitive literal label fragment
+	 * @param string $direction Quantity sign (in or out)
+	 * @param string $page Zero-based page
+	 * @param string $limit Page size, 1 to 100
+	 * @return array
+	 * @url GET stock-movements
+	 */
+	public function getStockMovements($warehouse_id = null, $product_id = null, $date_from = null, $date_to = null, $movement_type = null, $origin_type = null, $inventory_code = null, $label_contains = null, $direction = null, $page = null, $limit = null)
+	{
+		global $conf;
+		dol_include_once('/kreaproducts/class/KreaProductsStockMovementReadService.class.php');
+		$service = new KreaProductsStockMovementReadService($this->db, DolibarrApiAccess::$user, $conf);
+		$filters = compact('warehouse_id', 'product_id', 'date_from', 'date_to', 'movement_type', 'origin_type',
+			'inventory_code', 'label_contains', 'direction', 'page', 'limit');
+		// Restler can coerce numeric strings and discard unknown keys. Validate the original query too.
+		return $service->movements($_GET + array_filter($filters, static function ($value) {
+			return $value !== null;
+		}));
+	}
+
+	/**
 	 * List current-company stock counts by inventory value date.
 	 *
 	 * @param string $warehouse_id Header warehouse ID

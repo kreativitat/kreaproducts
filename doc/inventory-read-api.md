@@ -2,9 +2,10 @@
 
 Both routes use the authenticated Dolibarr API user and the selected
 `DOLAPIENTITY`. No schema change, permission grant, module reactivation or
-stock movement is required. Deploy the read service before the route file.
-Retain the previous route file for rollback and remove the new service only
-after restoring that file. Check REST route discovery after either change.
+stock movement is required. Install the shared `KreaProductsStockReadService`
+before the inventory read service and the route file. Retain the previous
+route and service files for rollback. Keep the shared base while either
+stock service uses it. Check REST route discovery after either change.
 
 | GET under `/kreaproductsapi` | Query |
 | --- | --- |
