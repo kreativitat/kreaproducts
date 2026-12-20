@@ -24,6 +24,10 @@ target installation; current integration work targets Dolibarr 24.0.2.
   missing declarations, saved decimal text and omitted values/relationships.
   Manual writes require `KreaProductsNutritionEditPolicy::canEdit()`, explicit
   owner entity, confirmation, reviewed revision, parent/row locks and readback.
+- [Inventory reads](doc/inventory-read-api.md) use a dedicated query service.
+  Scope lines by their parent, keep counted zero distinct from a missing count,
+  and avoid the mobile getter because it may normalize references on read.
+  Run `php tests/run_inventory_read_api_tests.php` with PDO SQLite.
 - Supplier purchase prices use `class/KreaProductsPurchasePriceService.class.php`
   and [the purchase-price contract](doc/purchase-price-api.md). Preserve the
   verified bound native price ID, supplier reference namespace, all ancillary

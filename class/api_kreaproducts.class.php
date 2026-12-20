@@ -58,6 +58,46 @@ class KreaProductsApi extends DolibarrApi
 	}
 
 	/**
+	 * List current-company stock counts by inventory value date.
+	 *
+	 * @param string $warehouse_id Header warehouse ID
+	 * @param string $status Native code or draft, validated, recorded, canceled
+	 * @param string $date_from First local day (YYYY-MM-DD)
+	 * @param string $date_to Last local day (YYYY-MM-DD)
+	 * @param string $page Zero-based page
+	 * @param string $limit Page size, 1 to 100
+	 * @return array
+	 * @url GET inventories
+	 */
+	public function getStockInventories($warehouse_id = null, $status = null, $date_from = null, $date_to = null, $page = '0', $limit = '50')
+	{
+		return $this->inventoryReadService()->inventories($warehouse_id, $status, $date_from, $date_to, $page, $limit);
+	}
+
+	/**
+	 * Read a stock count by ID or exact stored reference, with paged lines.
+	 *
+	 * @param string $inventory_id Inventory ID
+	 * @param string $ref Inventory reference
+	 * @param string $lines_page Zero-based page
+	 * @param string $lines_limit Page size, 1 to 100
+	 * @param string $only_variances Use 1 for counted differences only
+	 * @return array
+	 * @url GET inventory
+	 */
+	public function getStockInventory($inventory_id = null, $ref = null, $lines_page = '0', $lines_limit = '50', $only_variances = '0')
+	{
+		return $this->inventoryReadService()->inventory($inventory_id, $ref, $lines_page, $lines_limit, $only_variances);
+	}
+
+	protected function inventoryReadService()
+	{
+		global $conf, $langs;
+		dol_include_once('/kreaproducts/class/KreaProductsInventoryReadService.class.php');
+		return new KreaProductsInventoryReadService($this->db, DolibarrApiAccess::$user, $conf, $langs);
+	}
+
+	/**
 	 * Read saved per-100-g nutrition and explicitly declared allergens.
 	 *
 	 * Missing nutrition remains null. This does not render or generate labels.
