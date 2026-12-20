@@ -16,7 +16,9 @@ List results sort by inventory value date and ID descending. Date boundaries
 use the configured business timezone. Undated rows are excluded by date filters.
 Detail returns the same header with lines ordered by ID. Filtering precedes
 pagination. Use `lines_filtered_total` and `has_more` to navigate the lines.
-Header totals cover the complete visible count.
+Line counts cover the complete visible selection. When catalog, warehouse or
+line scope excludes any stored line, `all_lines_visible` is false and the
+monetary total is null. No excluded identities or quantities are returned.
 
 The module stores draft (0), validated or started (1), recorded or closed (2)
 and canceled (9). Both the numeric codes and the lowercase names are filters.

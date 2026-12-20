@@ -66,9 +66,6 @@ INSERT INTO test_inventorydet VALUES
  (32,8,1,12,21,1,NULL,NULL,NULL,NULL),
  (33,8,1,12,21,2.25,2.25,NULL,NULL,NULL),
  (34,8,1,12,21,2,3,1.25,'B',NULL),
- (35,9,1,12,21,10,100,NULL,NULL,NULL),
- (36,0,1,13,21,10,100,NULL,NULL,NULL),
- (37,0,1,12,22,10,100,NULL,NULL,NULL),
  (38,0,2,12,21,10,100,NULL,NULL,NULL),
  (39,0,3,12,23,2,3,NULL,NULL,NULL),
  (40,0,3,12,21,NULL,2,NULL,NULL,NULL);
@@ -156,6 +153,15 @@ SQL
 		array(null,null,'2026-02-02','2026-02-01',0,1),array(null,null,null,null,-1,50),array(null,null,null,null,0,0)) as $args) {
 		refused(400, function () use ($api, $args) { $api->inventories(...$args); });
 	}
+	check($one['all_lines_visible'] === true, 'All stored lines are visible');
+	$db->pdo->exec("INSERT INTO test_inventorydet VALUES
+ (35,9,1,12,21,10,100,NULL,NULL,NULL),
+ (36,0,1,13,21,10,100,NULL,NULL,NULL),
+ (37,0,1,12,22,10,100,NULL,NULL,NULL)");
+	$partial = $api->inventory(1, null, 0, 100, 0);
+	check(!$partial['all_lines_visible'] && $partial['total_variance_value'] === null, 'No partial monetary total');
+	check(array_column($partial['lines'], 'line_id') === array(31,32,33,34) && $partial['lines_total'] === 4, 'Hidden company, warehouse and product lines');
+	check($api->inventories(null, 2, null, null, 0, 50)['items'][0]['all_lines_visible'] === false, 'List flags partial access too');
 	$db->pdo->exec("INSERT INTO test_inventory SELECT 42,8,ref,title,fk_warehouse,status,date_inventory,date_creation,date_validation,fk_user_creat FROM test_inventory WHERE rowid=1");
 	refused(409, function () use ($api) { $api->inventory(null, 'KPS-1', 0, 1, 0); });
 	$db->fail = true;

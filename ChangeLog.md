@@ -5,7 +5,7 @@
 
 ### Added
 
-- Read company-owned stock inventories and paged count differences through two GET routes. Enforce inventory analysis, warehouse, product, user and valuation visibility. Preserve missing counts and distinguish saved PMP from current estimates. No schema or permission changes.
+- Read company-owned stock inventories and paged count differences through two GET routes. Enforce inventory analysis, warehouse, product, user and valuation visibility. Preserve missing counts, distinguish saved PMP from current estimates and flag incomplete visibility without reporting partial monetary totals. No schema or permission changes.
 
 ## [4.24.17] - 2026-12-15
 

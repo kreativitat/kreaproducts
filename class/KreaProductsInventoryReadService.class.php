@@ -210,7 +210,8 @@ class KreaProductsInventoryReadService
 			? '(SELECT u.login FROM '.MAIN_DB_PREFIX.'user u WHERE u.rowid=i.fk_user_creat AND u.entity IN ('.$this->scope('user').'))'
 			: 'NULL';
 		$sql = 'SELECT i.rowid, i.entity, i.ref, i.title, i.status, i.date_inventory, i.date_creation, i.date_validation,'
-			.' i.fk_warehouse, w.ref AS warehouse_ref, i.fk_user_creat, '.$actor.' AS creator_login'.$scope;
+			.' i.fk_warehouse, w.ref AS warehouse_ref, i.fk_user_creat, '.$actor.' AS creator_login,'
+			.' (SELECT COUNT(*) FROM '.MAIN_DB_PREFIX.'inventorydet d WHERE d.fk_inventory=i.rowid) AS stored_lines'.$scope;
 		$headers = $this->rows($sql);
 		if (!$headers) {
 			return array();
@@ -225,6 +226,9 @@ class KreaProductsInventoryReadService
 		$items = array();
 		foreach ($headers as $row) {
 			$stat = $stats[$row->rowid] ?? null;
+			// A historical product or warehouse can leave the visible catalog after a count.
+			// Never present the remaining subtotal as a complete inventory valuation.
+			$complete = (int) $row->stored_lines === (int) ($stat->n ?? 0);
 			$code = (int) $row->status;
 			if (!isset(self::STATES[$code])) {
 				throw new RestException(500, 'Unknown saved inventory status');
@@ -238,8 +242,8 @@ class KreaProductsInventoryReadService
 				'validated_at' => $this->timestamp($row->date_validation), 'submitted_at' => null, 'submitted_by' => null,
 				'created_by' => $row->creator_login === null ? null : array('id' => (int) $row->fk_user_creat, 'login' => $row->creator_login),
 				'lines_total' => (int) ($stat->n ?? 0), 'lines_counted' => (int) ($stat->counted ?? 0),
-				'lines_with_variance' => (int) ($stat->differences ?? 0),
-				'total_variance_value' => $this->canReadCosts && !empty($stat->counted) && !$stat->missing ? $this->decimal($stat->amount) : null,
+				'lines_with_variance' => (int) ($stat->differences ?? 0), 'all_lines_visible' => $complete,
+				'total_variance_value' => $complete && $this->canReadCosts && !empty($stat->counted) && !$stat->missing ? $this->decimal($stat->amount) : null,
 				'currency' => $this->currency,
 			);
 		}
