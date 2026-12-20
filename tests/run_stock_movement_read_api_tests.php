@@ -45,9 +45,9 @@ namespace {
 CREATE TABLE test_user (rowid INTEGER, entity, login);
 INSERT INTO test_user VALUES (4,0,'author'),(5,9,'hidden');
 CREATE TABLE test_entrepot (rowid INTEGER, entity, ref);
-INSERT INTO test_entrepot VALUES (12,8,'Central'),(13,8,'Annex'),(14,9,'Shared'),(15,7,'Hidden');
+INSERT INTO test_entrepot VALUES (12,8,'Central'),(13,8,'Armaz&eacute;m'),(14,9,'Shared'),(15,7,'Hidden');
 CREATE TABLE test_product (rowid INTEGER, entity, ref, label, fk_product_type);
-INSERT INTO test_product VALUES (21,1,'P','Shared',0),(22,7,'X','Hidden',0),(23,8,'L','Local',0);
+INSERT INTO test_product VALUES (21,1,'P','Shared',0),(22,7,'X','Hidden',0),(23,8,'L&amp;1','P&#227;o',0);
 CREATE TABLE test_stock_mouvement (
  rowid INTEGER, fk_entrepot, fk_product, datem, value, price, type_mouvement, fk_user_author,
  label, inventorycode, origintype, fk_origin, batch, tms DEFAULT '2026-04-04 12:00:00'
@@ -58,11 +58,11 @@ VALUES
  (1,12,21,'2026-03-28 23:59:59',2,3,3,4,'Order',NULL,'order_supplier',10,NULL),
  (2,12,21,'2026-03-29 00:00:00',-1,0,1,4,'Qb waste 10%_!\bin','QB',NULL,NULL,NULL),
  (3,12,23,'2026-03-29 00:00:00',4,0,0,5,'From CENTRAL','qb','',NULL,NULL),
- (4,13,23,'2026-03-29 12:00:00',-2,0,2,4,'Sale','QB-2','facture',40,NULL),
+ (4,13,23,'2026-03-29 12:00:00',-2,0,2,4,'Venda &quot;A&quot; &amp; B','QB-2','facture',40,NULL),
  (5,12,21,'2026-03-29 22:59:59',0.125,12.75,3,4,'Supplier''s delivery','A-15','invoice_supplier',50,'LOT'),
- (6,13,21,'2026-03-29 23:00:00',0,0,2,NULL,'Count','INV','inventory',60,NULL),
+ (6,13,21,'2026-03-29 23:00:00',0,0,2,NULL,'Invent&aacute;rio','INV','inventory',60,NULL),
  (7,12,21,'2026-03-30 00:00:00',-3,0,2,4,'Consumption',NULL,'mo',70,NULL),
- (8,13,NULL,'2026-03-30 00:00:00',1,NULL,3,NULL,'Legacy',NULL,'reception',80,NULL),
+ (8,13,NULL,'2026-03-30 00:00:00',1,NULL,3,NULL,NULL,NULL,'reception',80,NULL),
  (9,14,21,'2026-03-30 00:00:00',-1,0,1,4,'QB','QB','',NULL,NULL),
  (10,15,21,'2026-03-30 00:00:00',-1,0,1,4,'QB','QB',NULL,NULL,NULL),
  (11,12,22,'2026-03-30 00:00:00',-1,0,1,4,'QB','QB',NULL,NULL,NULL),
@@ -122,6 +122,9 @@ SQL
 	check($all['entity_id'] === 8 && $all['limit'] === 50 && $all['page'] === 0 && $all['total'] === 8
 		&& !$all['has_more'] && array_column($all['items'], 'id') === array(8,7,6,5,4,3,2,1), 'Defaults, ownership and tie order');
 	check($all['items'][0]['product_id'] === null && $all['items'][0]['product_ref'] === null, 'Legacy null product');
+	check($all['items'][0]['label'] === null && $all['items'][0]['product_label'] === null, 'Preserve null labels');
+	$inventory = matching($api, array('label_contains' => 'Invent&aacute;rio'), array(6))[0];
+	check($inventory['label'] === 'Inventário', 'Decode after literal matching');
 	$other = matching(service('', 9), array('limit' => 100), array(13,9));
 	check($other[0]['entity_id'] === 9 && $other[0]['origin_type'] === 'kreaproducts_inventory_reversal', 'Preserve non-filter origins');
 	matching(service('', 7), array(), array());
@@ -208,6 +211,13 @@ SQL
 	$route = new KreaProductsApi();
 	$method = new ReflectionMethod($route, 'getStockMovements');
 	check(strpos($method->getDocComment(), '@url GET stock-movements') !== false, 'GET route');
+	$_GET = array('date_from' => '2026-03-29', 'date_to' => '2026-03-29', 'warehouse_id' => '13', 'product_id' => '23');
+	$filtered = $route->getStockMovements();
+	check($filtered['total'] === 1 && array_column($filtered['items'], 'id') === array(4), 'Combined movement filters');
+	$row = $filtered['items'][0];
+	check($row['label'] === 'Venda "A" & B' && $row['product_label'] === 'Pão'
+		&& $row['warehouse_label'] === 'Armazém', 'Decode movement, product and warehouse labels');
+	check($row['warehouse_ref'] === 'Armaz&eacute;m' && $row['product_ref'] === 'L&amp;1', 'Keep raw references');
 	$_GET = array('movement_type' => '0', 'limit' => '1');
 	check($route->getStockMovements()['items'] === array($manual[0]), 'Native company and literal zero reach the service');
 	foreach (array(array('entity_id' => '9'), array('limit' => '01'), array('warehouse_id' => array('12'))) as $query) {

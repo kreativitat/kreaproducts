@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Decode HTML entities in stock movement, product and warehouse labels while preserving literal filters, references and nulls.
+
 ### Added
 
 - Add [read-only stock movements](doc/stock-movements-read-api.md) with exact warehouse ownership, business-day and origin filters, literal code and label searches, and permission-scoped price and author fields. Share access and date handling with inventory reports.

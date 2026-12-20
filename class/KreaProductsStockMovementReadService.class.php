@@ -47,13 +47,14 @@ class KreaProductsStockMovementReadService extends KreaProductsStockReadService
 			}
 			$items[] = array(
 				'id' => (int) $row->rowid, 'entity_id' => (int) $row->entity,
-				'warehouse_id' => (int) $row->fk_entrepot, 'warehouse_ref' => $row->warehouse_ref, 'warehouse_label' => $row->warehouse_ref,
+				'warehouse_id' => (int) $row->fk_entrepot, 'warehouse_ref' => $row->warehouse_ref,
+				'warehouse_label' => $this->decodeLabel($row->warehouse_ref),
 				'product_id' => $row->fk_product === null ? null : (int) $row->fk_product,
-				'product_ref' => $row->product_ref, 'product_label' => $row->product_label,
+				'product_ref' => $row->product_ref, 'product_label' => $this->decodeLabel($row->product_label),
 				'qty' => $this->decimal($row->qty), 'price' => $this->decimal($row->price),
 				'movement_type' => (int) $row->type_mouvement, 'moved_at' => $moved,
 				// Dolibarr 24.0.2 has only a mutable tms in addition to the movement date.
-				'created_at' => null, 'label' => $row->label, 'inventory_code' => $row->inventorycode,
+				'created_at' => null, 'label' => $this->decodeLabel($row->label), 'inventory_code' => $row->inventorycode,
 				'origin_type' => $row->origintype, 'origin_id' => $row->fk_origin > 0 ? (int) $row->fk_origin : null,
 				'batch' => $row->batch, 'author' => $row->author_id === null ? null : array(
 					'id' => (int) $row->author_id, 'login' => $row->author_login,
@@ -64,6 +65,11 @@ class KreaProductsStockMovementReadService extends KreaProductsStockReadService
 			'entity_id' => $this->entity, 'items' => $items, 'page' => $page, 'limit' => $limit,
 			'total' => $total, 'has_more' => ($page + 1) * $limit < $total,
 		);
+	}
+
+	private function decodeLabel($value)
+	{
+		return $value === null ? null : html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
 	private function conditions(array $filters)

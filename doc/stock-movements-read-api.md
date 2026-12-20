@@ -41,7 +41,7 @@ movement time then movement ID, both descending. Each item includes
 
 - `id`, `entity_id`, `warehouse_id`, `warehouse_ref`, `warehouse_label`,
   `product_id`, `product_ref`, `product_label` and `batch`. Both warehouse
-  names use the native reference.
+  fields use the native reference. Only the label is HTML-decoded.
 - Signed `qty` and stored unit `price` as decimal strings. Price is null
   when absent, when company currency is unavailable, or when advanced
   permissions require supplier-price read and the user lacks it.
@@ -52,6 +52,11 @@ movement time then movement ID, both descending. Each item includes
   and custom origins), and positive `origin_id` or null. No source
   documents are opened. `author` contains only `id` and `login` when the
   user can read users and the author is in scope. Otherwise it is null.
+
+The response decodes HTML5 entities in `label`, `product_label` and
+`warehouse_label` as UTF-8 text. Preserve nulls and escape text for its
+display context. References and codes retain their stored spelling.
+`label_contains` still searches the stored text before decoding.
 
 ## Verification and release
 
