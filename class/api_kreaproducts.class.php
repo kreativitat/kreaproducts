@@ -171,7 +171,19 @@ class KreaProductsApi extends DolibarrApi
 	}
 
 	/**
-	 * Read one owned supplier price including preserved native ancillary fields.
+	 * Preview or apply one reviewed HT supplier-price tier.
+	 * @param int $product_id Parent product ID
+	 * @param array $request_data Supplier identity, price and explicit write controls
+	 * @return array
+	 * @url POST production/products/{product_id}/purchase-prices/set
+	 */
+	public function postProductionProductPurchasePriceSet($product_id, $request_data = null)
+	{
+		return $this->purchasePriceService()->set($product_id, $request_data);
+	}
+
+	/**
+	 * Read a visible supplier price on an owned product, including native ancillary fields.
 	 * @param int $product_id Parent product ID
 	 * @param int $price_id Supplier-price row ID
 	 * @return array

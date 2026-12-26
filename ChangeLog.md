@@ -5,10 +5,12 @@
 
 ### Fixed
 
+- Read and lock shared supplier-price rows on directly owned products. Respect native supplier visibility and retain the original storage company after native updates.
 - Decode HTML entities in stock movement, product and warehouse labels while preserving literal filters, references and nulls.
 
 ### Added
 
+- Add a [reviewed supplier-price tier endpoint](doc/purchase-price-api.md#reviewed-tier-route) with atomic create or update, optimistic concurrency, native history and triggers, nullable term restoration and consistent base-EUR mirrors.
 - Add [read-only stock movements](doc/stock-movements-read-api.md) with exact warehouse ownership, business-day and origin filters, literal code and label searches, and permission-scoped price and author fields. Share access and date handling with inventory reports.
 - Read company-owned stock inventories and paged count differences through two GET routes. Enforce inventory analysis, warehouse, product, user and valuation visibility. Preserve missing counts, distinguish saved PMP from current estimates and flag incomplete visibility without reporting partial monetary totals. No schema or permission changes.
 
