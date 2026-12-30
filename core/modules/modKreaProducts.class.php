@@ -660,8 +660,8 @@ class modKreaProducts extends DolibarrModules
         $field_name = "kreap_lot";
         $field_label = $langs->trans("kreap_lot");
         $field_help = $langs->trans("kreap_lot_help");
-		$extraFieldResults[] = $extrafields->addExtraField($field_name, $field_label, 'boolean', 10, 3, 'product', 0, 0, '1', '', 1, '', 1, $field_help, '', '', 'kreaproducts@kreaproducts', 'isModEnabled("kreaproducts") && !empty($conf->global->KREAPRODUCTION_ENABLE)');
-		$extraFieldResults[] = $extrafields->updateExtraField($field_name, $field_label, 'boolean', 10, 3, 'product', 0, 0, '1', '', 1, '', 1, $field_help, '', '', 'kreaproducts@kreaproducts', 'isModEnabled("kreaproducts") && !empty($conf->global->KREAPRODUCTION_ENABLE)');
+		$extraFieldResults[] = $extrafields->addExtraField($field_name, $field_label, 'boolean', 10, 3, 'product', 0, 0, '1', '', 1, '', 1, $field_help, '', '', 'kreaproducts@kreaproducts', 'isModEnabled("kreaproducts") && getDolGlobalInt("KREAPRODUCTION_ENABLE")');
+		$extraFieldResults[] = $extrafields->updateExtraField($field_name, $field_label, 'boolean', 10, 3, 'product', 0, 0, '1', '', 1, '', 1, $field_help, '', '', 'kreaproducts@kreaproducts', 'isModEnabled("kreaproducts") && getDolGlobalInt("KREAPRODUCTION_ENABLE")');
 		if ($this->columnExists(MAIN_DB_PREFIX . 'product_extrafields', 'kreap_lot')) {
 			if (!$this->db->query("UPDATE " . MAIN_DB_PREFIX . "product_extrafields SET kreap_lot = 1 WHERE kreap_lot IS NULL")) {
 				$this->error = 'Unable to initialize the product lot extrafield: ' . $this->db->lasterror();

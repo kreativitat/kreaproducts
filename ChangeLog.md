@@ -5,6 +5,7 @@
 
 ### Fixed
 
+- Use a native Dolibarr visibility expression for the lot field so cards and lists require both KreaProducts and production tracking.
 - Read and lock shared supplier-price rows on directly owned products. Respect native supplier visibility and retain the original storage company after native updates.
 - Decode HTML entities in stock movement, product and warehouse labels while preserving literal filters, references and nulls.
 
